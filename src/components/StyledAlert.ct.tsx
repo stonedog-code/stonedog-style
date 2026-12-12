@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/experimental-ct-react";
-import { AlertHarness } from "./StyledAlert.harness";
+import { AlertHarness, DismissibleAlertHarness } from "./StyledAlert.harness";
 
 /**
  * `StyledAlert` in a real browser (NEH-421).
@@ -186,5 +186,58 @@ test.describe("layout", () => {
     );
     const box = await component.locator('[role="alert"]').boundingBox();
     expect(box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+});
+
+/**
+ * NEH-2395 — the dismiss control is a control. A host pressed the error
+ * banner's `✕` status glyph, took it for a close button, and nothing happened.
+ * jsdom can say a button exists and fires; only a browser can say it is big
+ * enough to press, reachable by keyboard and not covered.
+ */
+test.describe("dismissing", () => {
+  test("the button is at least 48 by 48, at every viewport", async ({ mount, page }) => {
+    await mount(<DismissibleAlertHarness />);
+    const box = await page.getByRole("button", { name: "Dismiss" }).boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(48);
+    expect(box!.height).toBeGreaterThanOrEqual(48);
+  });
+
+  test("a click takes the banner away", async ({ mount, page }) => {
+    await mount(<DismissibleAlertHarness />);
+    await expect(page.getByRole("alert")).toBeVisible();
+    await page.getByRole("button", { name: "Dismiss" }).click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(page.getByTestId("surface")).toHaveAttribute("data-dismissed", "yes");
+  });
+
+  test("it is reachable and operable from the keyboard", async ({ mount, page }) => {
+    await mount(<DismissibleAlertHarness />);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Dismiss" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("the only ✕ on the banner is the one inside the button", async ({ mount, page }) => {
+    await mount(<DismissibleAlertHarness />);
+    const crosses = page.getByRole("alert").getByText("✕", { exact: true });
+    await expect(crosses).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Dismiss" }).getByText("✕", { exact: true })).toHaveCount(1);
+  });
+
+  test("a long message leaves the button inside the banner at the narrowest viewport", async ({ mount, page }) => {
+    await mount(<DismissibleAlertHarness message={"A very long failure message ".repeat(12)} />);
+    const alert = await page.getByRole("alert").boundingBox();
+    const button = await page.getByRole("button", { name: "Dismiss" }).boundingBox();
+    expect(button!.x + button!.width).toBeLessThanOrEqual(alert!.x + alert!.width + 0.5);
+    expect(alert!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+
+  test("the pre-fix banner has no button to press — the control", async ({ mount, page }) => {
+    // What 0.46.0 rendered: a ✕ that is only the status glyph.
+    await mount(<AlertHarness status="error" />);
+    await expect(page.getByRole("alert").getByText("✕", { exact: true })).toHaveCount(1);
+    await expect(page.getByRole("button")).toHaveCount(0);
   });
 });
