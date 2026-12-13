@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import StyledAlert from "../StyledAlert";
 
 /**
@@ -150,5 +150,69 @@ describe("StyledAlert", () => {
       </StyledAlert>,
     );
     expect(ref.current).toBeInstanceOf(HTMLDivElement);
+  });
+
+  /**
+   * NEH-2395. A host reported pressing the error banner's `✕` and nothing
+   * happening: it was the status glyph, `aria-hidden`, never a control.
+   */
+  describe("dismissing", () => {
+    it("offers no button at all unless the host asks for one", () => {
+      render(<StyledAlert status="error">m</StyledAlert>);
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("renders a real button, named by its visible word, that calls onDismiss", () => {
+      const onDismiss = jest.fn();
+      render(
+        <StyledAlert status="error" onDismiss={onDismiss}>
+          m
+        </StyledAlert>,
+      );
+      const button = screen.getByRole("button", { name: "Dismiss" });
+      expect(button.tagName).toBe("BUTTON");
+      // Never a submit: this banner sits inside forms.
+      expect(button).toHaveAttribute("type", "button");
+      fireEvent.click(button);
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("takes a host's own word for the button", () => {
+      render(
+        <StyledAlert status="info" onDismiss={() => undefined} dismissLabel="Hide">
+          m
+        </StyledAlert>,
+      );
+      expect(screen.getByRole("button", { name: "Hide" })).toBeInTheDocument();
+    });
+
+    it("puts exactly one ✕ on a dismissible error banner, and it is inside the button", () => {
+      const { container } = render(
+        <StyledAlert status="error" onDismiss={() => undefined}>
+          m
+        </StyledAlert>,
+      );
+      const crosses = Array.from(container.querySelectorAll("*")).filter(
+        (el) => el.children.length === 0 && el.textContent === "✕",
+      );
+      expect(crosses).toHaveLength(1);
+      expect(crosses[0]!.closest("button")).not.toBeNull();
+      // The status still has a non-colour signal of its own (WCAG 1.4.1).
+      expect(container.querySelector('[role="alert"] > [aria-hidden="true"]')!.textContent).toBe("!");
+    });
+
+    it("leaves an error banner that is NOT dismissible exactly as it was", () => {
+      const { container } = render(<StyledAlert status="error">m</StyledAlert>);
+      expect(container.querySelector('[role="alert"] > [aria-hidden="true"]')!.textContent).toBe("✕");
+    });
+
+    it("does not override an indicator the caller chose", () => {
+      const { container } = render(
+        <StyledAlert status="error" indicator="⚑" onDismiss={() => undefined}>
+          m
+        </StyledAlert>,
+      );
+      expect(container.querySelector('[role="alert"] > [aria-hidden="true"]')!.textContent).toBe("⚑");
+    });
   });
 });

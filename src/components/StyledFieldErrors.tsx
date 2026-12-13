@@ -22,6 +22,15 @@ export interface StyledFieldErrorsProps {
   /** Heading above the list. */
   title?: React.ReactNode;
   className?: string;
+  /**
+   * Let the reader put the summary away (0.47.0). Passed straight to
+   * `StyledAlert`: a "✕ Dismiss" button renders and calls this. The HOST
+   * holds the dismissed state and should bring the summary back when the
+   * errors change — see "It holds no dismissed state" below.
+   */
+  onDismiss?: () => void;
+  /** The dismiss button's visible word. Default "Dismiss". */
+  dismissLabel?: string;
 }
 
 /**
@@ -46,12 +55,18 @@ export interface StyledFieldErrorsProps {
  *
  * ## Two behaviours that deliberately differ from the original
  *
- * **It is not dismissible.** The original carried a `dismissed` state and an
- * effect resetting it whenever `errors` changed. A summary the user can dismiss
+ * **It holds no dismissed state.** The original carried a `dismissed` state and
+ * an effect resetting it whenever `errors` changed. A summary that hides itself
  * while the errors are still there — and while the submit button still refuses
- * — is a way to hide the explanation for a form that will not submit. If a host
- * wants that, it can conditionally render this component, which is clearer at
- * the call site than a hidden state inside it.
+ * — is a way to lose the explanation for a form that will not submit, so the
+ * decision stays with the host: pass `onDismiss` and stop rendering this when
+ * it fires, which is clearer at the call site than a hidden state in here.
+ *
+ * Until 0.47.0 there was no `onDismiss` at all, and the error banner's `✕`
+ * status glyph was taken for a close button that did nothing (NEH-2395). A
+ * host that passes `onDismiss` gets a real, labelled button, and should show
+ * the summary again whenever the set of errors changes; the messages beside
+ * each field are the host's own and are not affected.
  *
  * **It paints from tokens, not from `red.*`.** The original used `red.50` /
  * `red.200` / `red.900/30` and a `_dark` block, which is a literal palette
@@ -63,7 +78,7 @@ export const StyledFieldErrors = React.forwardRef<
   HTMLDivElement,
   StyledFieldErrorsProps
 >(function StyledFieldErrors(
-  { errors, title = "Please fix the following:", className },
+  { errors, title = "Please fix the following:", className, onDismiss, dismissLabel },
   ref,
 ) {
   // Nothing to say, so say nothing. Rendering an empty alert would announce
@@ -77,6 +92,8 @@ export const StyledFieldErrors = React.forwardRef<
       status="error"
       title={title}
       {...(className !== undefined ? { className } : {})}
+      {...(onDismiss !== undefined ? { onDismiss } : {})}
+      {...(dismissLabel !== undefined ? { dismissLabel } : {})}
     >
       <ul className={css({ listStyle: "disc", paddingInlineStart: "5" })}>
         {errors.map((error, index) => (

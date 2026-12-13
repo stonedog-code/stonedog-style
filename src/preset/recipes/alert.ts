@@ -16,7 +16,7 @@ import { defineSlotRecipe } from "@pandacss/dev";
 export const alertRecipe = defineSlotRecipe({
   className: "alert",
   description: "A status banner — info, success, warning or error",
-  slots: ["root", "indicator", "content", "title", "description"],
+  slots: ["root", "indicator", "content", "title", "description", "dismiss", "dismissText"],
   base: {
     root: {
       position: "relative",
@@ -70,6 +70,35 @@ export const alertRecipe = defineSlotRecipe({
     },
     description: {
       display: "block",
+    },
+    /**
+     * The dismiss control (0.47.0), rendered only when the host passes
+     * `onDismiss`. A real `<button>` at the trailing edge: 48px in both
+     * directions (the house tap-target floor), bordered so it reads as a
+     * control rather than as decoration, and painted in the banner's own ink
+     * so it clears the same contrast pair the message does.
+     */
+    dismiss: {
+      flexShrink: 0,
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: "2",
+      minWidth: "48px",
+      minHeight: "48px",
+      paddingInline: "3",
+      borderRadius: "md",
+      borderWidth: "1px",
+      borderStyle: "solid",
+      borderColor: "currentColor",
+      background: "transparent",
+      color: "inherit",
+      font: "inherit",
+      cursor: "pointer",
+    },
+    /** The word beside the glyph: a visible label on every icon. */
+    dismissText: {
+      whiteSpace: "nowrap",
     },
   },
   variants: {

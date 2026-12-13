@@ -53,6 +53,12 @@ const GLYPH_FOR_STATUS: Record<AlertStatus, string> = {
   error: "✕",
 };
 
+/**
+ * What a DISMISSIBLE error banner leads with instead of `✕` — see `onDismiss`.
+ * Still a non-colour signal (WCAG 1.4.1), and still `aria-hidden`.
+ */
+const DISMISSIBLE_ERROR_GLYPH = "!";
+
 export interface StyledAlertProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> {
   /** Which kind of message this is. Decides colour, glyph AND announcement. */
@@ -91,6 +97,25 @@ export interface StyledAlertProps
   size?: FontSizeKey;
   /** Pin to the `md` step rather than following the reader's profile. */
   fixedSize?: boolean;
+  /**
+   * Make the banner dismissible (0.47.0).
+   *
+   * When given, a real `<button>` reading "✕ Dismiss" renders at the trailing
+   * edge and calls this when pressed. The banner holds NO dismissed state of
+   * its own: the host decides what "dismissed" means and stops rendering it,
+   * which keeps "is this still on screen?" visible at the call site.
+   *
+   * **A dismissible `error` banner leads with `!`, not `✕`.** The error glyph
+   * is `✕`, and a `✕` on a banner reads as "close" — a host reported pressing
+   * it and nothing happening (NEH-2395). Two of them on one banner, one live
+   * and one inert, would be worse. A banner without `onDismiss` is unchanged.
+   */
+  onDismiss?: () => void;
+  /**
+   * The dismiss button's visible word, and so its accessible name (WCAG 2.5.3:
+   * the name contains the visible label). Default "Dismiss".
+   */
+  dismissLabel?: string;
 }
 
 /**
@@ -104,7 +129,19 @@ export interface StyledAlertProps
  */
 export const StyledAlert = React.forwardRef<HTMLDivElement, StyledAlertProps>(
   function StyledAlert(
-    { status = "info", title, indicator, children, className, size, fixedSize, style, ...rest },
+    {
+      status = "info",
+      title,
+      indicator,
+      children,
+      className,
+      size,
+      fixedSize,
+      style,
+      onDismiss,
+      dismissLabel = "Dismiss",
+      ...rest
+    },
     ref,
   ) {
     const classes = alertRecipe({ status });
@@ -114,7 +151,9 @@ export const StyledAlert = React.forwardRef<HTMLDivElement, StyledAlertProps>(
      * and none of its parts can drift out of proportion with the others.
      */
     const fontSize = useResolvedFontSize({ size, fixedSize });
-    const glyph = indicator === undefined ? GLYPH_FOR_STATUS[status] : indicator;
+    const builtInGlyph =
+      onDismiss !== undefined && status === "error" ? DISMISSIBLE_ERROR_GLYPH : GLYPH_FOR_STATUS[status];
+    const glyph = indicator === undefined ? builtInGlyph : indicator;
 
     return (
       <div
@@ -144,6 +183,12 @@ export const StyledAlert = React.forwardRef<HTMLDivElement, StyledAlertProps>(
             <div className={classes.description}>{children}</div>
           )}
         </div>
+        {onDismiss !== undefined && (
+          <button type="button" className={classes.dismiss} data-alert-dismiss="" onClick={onDismiss}>
+            <span aria-hidden="true">✕</span>
+            <span className={classes.dismissText}>{dismissLabel}</span>
+          </button>
+        )}
       </div>
     );
   },

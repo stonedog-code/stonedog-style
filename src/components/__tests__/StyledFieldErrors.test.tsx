@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import StyledFieldErrors, { type FieldError } from "../StyledFieldErrors";
 
 /**
@@ -53,7 +53,7 @@ describe("StyledFieldErrors", () => {
    * there — and the submit button still refuses — hides the explanation for a
    * form that will not submit.
    */
-  it("offers no way to dismiss it while the errors stand", () => {
+  it("offers no way to dismiss it unless the host asks for one", () => {
     render(<StyledFieldErrors errors={errors} />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
@@ -111,5 +111,19 @@ describe("StyledFieldErrors", () => {
     expect(
       screen.getByText("Must be at least 12 characters"),
     ).toBeInTheDocument();
+  });
+
+  /**
+   * NEH-2395: the summary's `✕` was the error glyph, and was pressed as a
+   * close button that did nothing. With `onDismiss` there is a real one; the
+   * component still holds no dismissed state, so the host decides.
+   */
+  it("passes onDismiss through as a real, labelled button", () => {
+    const onDismiss = jest.fn();
+    render(<StyledFieldErrors errors={errors} onDismiss={onDismiss} />);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    // Still on screen: hiding it is the host's decision, not this component's.
+    expect(screen.getByText("Enter a valid email address")).toBeInTheDocument();
   });
 });

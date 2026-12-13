@@ -35,4 +35,37 @@ export function AlertHarness({
   );
 }
 
+/**
+ * A dismissible alert whose host does what a real one does: stops rendering it
+ * (NEH-2395). The state lives here because `StyledAlert` deliberately holds
+ * none, and `data-dismissed` lets a test read the outcome without guessing at
+ * what "gone" looks like.
+ */
+export function DismissibleAlertHarness({
+  status = "error",
+  surface = "#0f172a",
+  text = "#f8fafc",
+  message = "Something happened that you should know about.",
+}: {
+  status?: AlertStatus;
+  surface?: string;
+  text?: string;
+  message?: string;
+}) {
+  const [dismissed, setDismissed] = React.useState(false);
+  return (
+    <div
+      data-testid="surface"
+      data-dismissed={dismissed ? "yes" : "no"}
+      style={{ background: surface, color: text, padding: "16px", width: "100%" }}
+    >
+      {!dismissed && (
+        <StyledAlert status={status} title="Please fix the following:" onDismiss={() => setDismissed(true)}>
+          {message}
+        </StyledAlert>
+      )}
+    </div>
+  );
+}
+
 export default AlertHarness;
